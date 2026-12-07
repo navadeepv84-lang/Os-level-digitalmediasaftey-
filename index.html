@@ -1,0 +1,1692 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OS Digital Media Safety Layer | PDAP Prototype</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            navy: {
+              950: '#040711',
+              900: '#080e1e',
+              800: '#0f172a',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap');
+    body { font-family: 'Inter', sans-serif; }
+    code, pre, .font-mono { font-family: 'JetBrains Mono', monospace; }
+    .glass-dark {
+      background: rgba(15, 23, 42, 0.72);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(56, 189, 248, 0.16);
+    }
+    .glass-light {
+      background: rgba(255, 255, 255, 0.85);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(148, 163, 184, 0.3);
+    }
+    @keyframes pulseGlow {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.45; }
+    }
+    .animate-pulse-glow { animation: pulseGlow 2.2s infinite; }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-in { animation: fadeIn 0.28s ease-out forwards; }
+  </style>
+</head>
+<body class="bg-[#040711] text-slate-100 antialiased selection:bg-blue-500/30 selection:text-blue-200">
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect, useMemo } = React;
+
+    const Icon = ({ name, className = "w-5 h-5" }) => {
+      const paths = {
+        shield: <><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></>,
+        shieldCheck: <><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></>,
+        lock: <><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></>,
+        fingerprint: <><path d="M2 12C2 6.5 6.5 2 12 2a10 10 0 0 1 8 4"/><path d="M5 19.5C5.5 18 6 15 6 12c0-.7.12-1.37.34-2"/><path d="M17.29 21.02c.12-.6.43-2.3.5-3.02"/><path d="M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4"/><path d="M8.65 22c.21-.66.45-1.32.57-2"/><path d="M14 13.12c0 2.38 0 6.38-1 8.88"/><path d="M2 16h.01"/><path d="M21.8 16c.2-2 .131-5.354 0-6"/><path d="M9 6.8a6 6 0 0 1 9 5.2c0 .47 0 1.17-.02 2"/></>,
+        upload: <><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></>,
+        search: <><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></>,
+        edit: <><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></>,
+        cpu: <><rect x="4" y="4" width="16" height="16" rx="2" ry="2"/><rect x="9" y="9" width="6" height="6"/><line x1="9" y1="1" x2="9" y2="4"/><line x1="15" y1="1" x2="15" y2="4"/><line x1="9" y1="20" x2="9" y2="23"/><line x1="15" y1="20" x2="15" y2="23"/><line x1="20" y1="9" x2="23" y2="9"/><line x1="20" y1="14" x2="23" y2="14"/><line x1="1" y1="9" x2="4" y2="9"/><line x1="1" y1="14" x2="4" y2="14"/></>,
+        share: <><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></>,
+        inbox: <><polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></>,
+        copy: <><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></>,
+        alertTriangle: <><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></>,
+        scale: <><path d="m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="m2 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="M7 21h10"/><path d="M12 3v18"/><path d="M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2"/></>,
+        layers: <><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></>,
+        layout: <><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="21" x2="9" y2="9"/></>,
+        home: <><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></>,
+        sun: <><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></>,
+        moon: <><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></>,
+        menu: <><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></>,
+        x: <><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></>,
+        eye: <><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></>,
+        eyeOff: <><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></>,
+        download: <><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></>,
+        checkCircle: <><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></>,
+        chevronDown: <><polyline points="6 9 12 15 18 9"/></>,
+        chevronRight: <><polyline points="9 18 15 12 9 6"/></>,
+        arrowRight: <><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></>,
+        arrowDown: <><line x1="12" y1="5" x2="12" y2="19"/><polyline points="19 12 12 19 5 12"/></>,
+        activity: <><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></>,
+        logOut: <><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></>,
+        info: <><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></>,
+      };
+      return (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+          {paths[name] || paths.shield}
+        </svg>
+      );
+    };
+
+    async function computeSHA256(fileOrText) {
+      let buffer;
+      if (typeof fileOrText === 'string') {
+        buffer = new TextEncoder().encode(fileOrText);
+      } else {
+        buffer = await fileOrText.arrayBuffer();
+      }
+      const hashBuffer = await crypto.subtle.digest('SHA-256', buffer);
+      const hashArray = Array.from(new Uint8Array(hashBuffer));
+      return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+    }
+
+    function generateSimulatedPerceptualHash(seedStr) {
+      let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+      for (let i = 0; i < seedStr.length; i++) {
+        const ch = seedStr.charCodeAt(i);
+        h1 = Math.imul(h1 ^ ch, 2654435761);
+        h2 = Math.imul(h2 ^ ch, 1597334677);
+      }
+      return `PHASH-SIM-${(h1 >>> 0).toString(16).toUpperCase().padStart(8, '0')}-${(h2 >>> 0).toString(16).toUpperCase().padStart(8, '0')}`;
+    }
+
+    const INITIAL_MEDIA = [
+      {
+        id: 'PDAP-MED-9041',
+        name: 'Convocation_Portrait_2026.jpg',
+        description: 'Official graduation portrait captured on device camera',
+        type: 'image/jpeg',
+        sha256: '8f434346648f6b96df89dda901c5176b10a6d83961dd3c1ac88b59b2dc327aa4',
+        fingerprint: 'PHASH-SIM-A94F210E-77BC4D19',
+        timestamp: '2026-12-05 14:22:10 IST',
+        device: 'Pixel 9 Pro (OS Kernel Layer v0.9-PDAP)',
+        owner: 'Aarav Sharma',
+        status: 'Protected & Verified',
+        version: 'v2',
+        policy: 'Strict Consent Required',
+        previewUrl: 'https://images.unsplash.com/photo-1523050854058-8df90110c9f1?auto=format&fit=crop&w=600&q=80',
+        versions: [
+          { ver: 'Original', time: '2026-12-05 14:22:10 IST', action: 'Initial Hardware Capture & Vault Seal', auth: '2FA Biometric+PIN', hash: '8f434346648f6b96df89dda901c5176b10a6d83961dd3c1ac88b59b2dc327aa4', parent: 'None (Root)' },
+          { ver: 'Version 1', time: '2026-12-05 16:05:44 IST', action: 'Exposure & Color Balance Adjustment', auth: 'Authorized Owner', hash: '3b21c992014f88e3a10d5567b89c1204f9e8d7c6b5a4938271605f4e3d2c1b0a', parent: 'Original' },
+          { ver: 'Version 2', time: '2026-12-06 09:40:12 IST', action: '16:9 Social Crop + C2PA Watermark', auth: 'Authorized Owner', hash: '9e107d9d372bb6826bd81d3542a419d6b10a6d83961dd3c1ac88b59b2dc327ff1', parent: 'Version 1' },
+        ]
+      },
+      {
+        id: 'PDAP-MED-9042',
+        name: 'Research_Keynote_Demo.mp4',
+        description: 'Final year capstone presentation video clip',
+        type: 'video/mp4',
+        sha256: '4b227777d4dd1fc61c6f884f48641d02b4d121d3fd328cb08b5531fcacdabf8a',
+        fingerprint: 'PHASH-SIM-33D81C90-E1029B4F',
+        timestamp: '2026-12-06 11:15:03 IST',
+        device: 'Workstation Ubuntu 24.04 (PDAP Daemon)',
+        owner: 'Aarav Sharma',
+        status: 'Protected & Verified',
+        version: 'Original',
+        policy: 'Attribution Required',
+        previewUrl: 'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?auto=format&fit=crop&w=600&q=80',
+        versions: [
+          { ver: 'Original', time: '2026-12-06 11:15:03 IST', action: 'Initial Media Vault Registration', auth: '2FA Biometric+PIN', hash: '4b227777d4dd1fc61c6f884f48641d02b4d121d3fd328cb08b5531fcacdabf8a', parent: 'None (Root)' }
+        ]
+      },
+      {
+        id: 'PDAP-MED-9043',
+        name: 'ID_Badge_Scan_Protected.png',
+        description: 'Campus lab access badge backup',
+        type: 'image/png',
+        sha256: '7902699be42c8a8e46fbbb4501726517e86b22c56a189f7625a6da49081b2451',
+        fingerprint: 'PHASH-SIM-F1209A44-8821CC30',
+        timestamp: '2026-12-06 18:50:29 IST',
+        device: 'Pixel 9 Pro (OS Kernel Layer v0.9-PDAP)',
+        owner: 'Aarav Sharma',
+        status: 'Restricted (High Sensitivity)',
+        version: 'Version 1',
+        policy: 'No External Sharing',
+        previewUrl: 'https://images.unsplash.com/photo-1563986768609-322da13575f3?auto=format&fit=crop&w=600&q=80',
+        versions: [
+          { ver: 'Original', time: '2026-12-06 18:50:29 IST', action: 'Encrypted Vault Seal', auth: '2FA Biometric+PIN', hash: '7902699be42c8a8e46fbbb4501726517e86b22c56a189f7625a6da49081b2451', parent: 'None (Root)' },
+          { ver: 'Version 1', time: '2026-12-06 18:55:11 IST', action: 'Redacted Serial Barcode', auth: 'Authorized Owner', hash: '1a88c204f9e8d7c6b5a4938271605f4e3d2c1b0a3b21c992014f88e3a10d5567', parent: 'Original' }
+        ]
+      }
+    ];
+
+    const INITIAL_INCIDENTS = [
+      {
+        id: 'INC-2026-0891',
+        severity: 'HIGH',
+        title: 'Unauthorized Face-Swap Deepfake Attempt Blocked',
+        fingerprint: 'PHASH-SIM-A94F210E-77BC4D19',
+        result: 'BLOCK – High-Confidence Prohibited Misuse',
+        confidence: '96.4% (Simulated OS Classifier)',
+        manipulationType: 'Synthetic Face Replacement / Impersonation',
+        timestamp: '2026-12-07 10:14:22 IST',
+        sourceApp: 'Unverified Third-Party Web Generator (Browser Sandbox)',
+        provenance: 'Matches Protected Asset PDAP-MED-9041 (Convocation_Portrait_2026.jpg)',
+        actionsTaken: 'Blocked export buffer, quarantined derivative, notified owner, generated minimal forensic bundle.'
+      },
+      {
+        id: 'INC-2026-0892',
+        severity: 'MEDIUM',
+        title: 'Cropped Screen-Capture Reproduction Detected',
+        fingerprint: 'PHASH-SIM-33D81C90-E1029B4F',
+        result: 'WARN – Possible Protected-Media Reproduction',
+        confidence: '84.2% (Perceptual Similarity)',
+        manipulationType: 'Viewport Screen Capture + Aspect Ratio Crop',
+        timestamp: '2026-12-07 13:42:05 IST',
+        sourceApp: 'Desktop Screen Recorder / Messenger Share Sheet',
+        provenance: 'Derived from PDAP-MED-9042 without provenance header',
+        actionsTaken: 'Attached provenance warning badge to recipient preview; logged audit event.'
+      },
+      {
+        id: 'INC-2026-0893',
+        severity: 'CRITICAL',
+        title: 'Restricted ID Document Egress Attempt Prevented',
+        fingerprint: 'PHASH-SIM-F1209A44-8821CC30',
+        result: 'REPORT / ESCALATE – Policy Violation',
+        confidence: '99.1% (Exact SHA-256 Match)',
+        manipulationType: 'Unauthorized File Upload to Public Forum',
+        timestamp: '2026-12-07 15:08:51 IST',
+        sourceApp: 'Public Social Upload API',
+        provenance: 'Protected Asset PDAP-MED-9043 marked No External Sharing',
+        actionsTaken: 'Upload socket aborted at OS share hook; escalation packet prepared for user review.'
+      }
+    ];
+
+    const ARCHITECTURE_STAGES = [
+      { id: 1, title: 'Authenticate', short: '2FA & Identity Binding', desc: 'Verifies user identity via simulated device biometric prompt + PIN/password before unlocking media signing keys in the OS keystore.' },
+      { id: 2, title: 'Protect Media', short: 'Vault Ingestion & Seal', desc: 'Captures raw media at creation or upload, computing a real SHA-256 cryptographic digest and simulated perceptual fingerprint.' },
+      { id: 3, title: 'Media Identity + Provenance', short: 'Immutable Lineage Ledger', desc: 'Binds Media ID, timestamp, device attestation metadata, and owner policy into a verifiable provenance record.' },
+      { id: 4, title: 'Authorize Editing', short: 'Controlled Derivative Graph', desc: 'Requires explicit owner re-authentication before non-destructive edits create linked child versions (Original → v1 → v2).' },
+      { id: 5, title: 'Safe Sharing', short: 'Cross-Platform Policy Handshake', desc: 'Checks destination app compliance and user sharing permissions before releasing media through the OS share sheet.' },
+      { id: 6, title: 'AI Misuse Analysis', short: 'On-Device Risk Scoring', desc: 'Evaluates media against manipulation, impersonation, and policy risk tiers while distinguishing benign AI enhancement from harm.' },
+      { id: 7, title: 'Restrict Policy Violations', short: 'Graduated Enforcement', desc: 'Applies proportional controls: ALLOW, WARN, RESTRICT, BLOCK, or REPORT/ESCALATE depending on confidence and severity.' },
+      { id: 8, title: 'Receiving-Side Detection', short: 'Inbound Zero-Trust Shield', desc: 'Inspects incoming media on the recipient device so protection does not rely solely on sender cooperation.' },
+      { id: 9, title: 'Bypass / Reproduction Detection', short: 'Resilient Similarity Matching', desc: 'Detects screenshots, re-encodings, and crops using perceptual hashing while transparently noting physical camera re-capture limits.' },
+      { id: 10, title: 'Evidence', short: 'Privacy-Minimal Forensics', desc: 'Collects only minimal cryptographic hashes, confidence scores, and timestamps needed for legitimate safety incidents.' },
+      { id: 11, title: 'Report', short: 'Structured Incident Dispatch', desc: 'Generates standardized JSON/audit incident bundles for user review, platform safety teams, or abuse escalation.' },
+      { id: 12, title: 'User Guidance', short: 'Remediation & Appeal Loop', desc: 'Provides actionable next steps, takedown guidance, and a false-positive review/appeal workflow.' }
+    ];
+
+    function App() {
+      const [darkMode, setDarkMode] = useState(true);
+      const [activePage, setActivePage] = useState('home');
+      const [sidebarOpen, setSidebarOpen] = useState(false);
+      const [expandedGroups, setExpandedGroups] = useState({ core: true, defense: true, governance: true });
+
+      const [user, setUser] = useState({
+        name: 'Aarav Sharma',
+        email: 'aarav.sharma@pdap-lab.edu',
+        role: 'Device Owner (Verified)',
+        deviceId: 'DEV-OS-8841-ALPHA',
+        twoFactorVerified: true
+      });
+      const [authMode, setAuthMode] = useState('login');
+      const [authStep, setAuthStep] = useState(1);
+      const [authEmail, setAuthEmail] = useState('aarav.sharma@pdap-lab.edu');
+      const [authPass, setAuthPass] = useState('CyberShield@2026');
+      const [authName, setAuthName] = useState('Aarav Sharma');
+      const [authPin, setAuthPin] = useState('2026');
+      const [biometricScanned, setBiometricScanned] = useState(false);
+      const [showPass, setShowPass] = useState(false);
+
+      const [toast, setToast] = useState(null);
+      const notify = (msg, type = 'info') => {
+        setToast({ msg, type });
+        setTimeout(() => setToast(null), 4200);
+      };
+
+      const [mediaList, setMediaList] = useState(INITIAL_MEDIA);
+      const [incidents, setIncidents] = useState(INITIAL_INCIDENTS);
+      const [activities, setActivities] = useState([
+        { time: '15:08 IST', text: 'Blocked unauthorized upload of ID_Badge_Scan_Protected.png', type: 'block' },
+        { time: '13:42 IST', text: 'Flagged cropped screen-capture reproduction (84.2% similarity)', type: 'warn' },
+        { time: '10:14 IST', text: 'Quarantined synthetic face-swap derivative in browser sandbox', type: 'block' },
+        { time: '09:40 IST', text: 'Authorized Version 2 created for Convocation_Portrait_2026.jpg', type: 'ok' }
+      ]);
+
+      const [protFile, setProtFile] = useState(null);
+      const [protPreview, setProtPreview] = useState('');
+      const [protName, setProtName] = useState('');
+      const [protDesc, setProtDesc] = useState('');
+      const [protPolicy, setProtPolicy] = useState('Strict Consent Required');
+      const [protLoading, setProtLoading] = useState(false);
+      const [protStepsDone, setProtStepsDone] = useState(0);
+      const [latestProtected, setLatestProtected] = useState(null);
+
+      const [verifMode, setVerifMode] = useState('preset');
+      const [verifPreset, setVerifPreset] = useState('original');
+      const [verifFile, setVerifFile] = useState(null);
+      const [verifHash, setVerifHash] = useState('');
+      const [verifResult, setVerifResult] = useState(null);
+
+      const [editMediaId, setEditMediaId] = useState(INITIAL_MEDIA[0].id);
+      const [editAction, setEditAction] = useState('Color Grading & Noise Reduction');
+      const [editAuthPin, setEditAuthPin] = useState('');
+      const [editAuthenticated, setEditAuthenticated] = useState(false);
+      const [editProcessing, setEditProcessing] = useState(false);
+
+      const [aiScenario, setAiScenario] = useState('enhancement');
+      const [aiFileName, setAiFileName] = useState('Sample_Portrait_Test.jpg');
+      const [aiAnalyzing, setAiAnalyzing] = useState(false);
+      const [aiStage, setAiStage] = useState(0);
+      const [aiOutcome, setAiOutcome] = useState(null);
+
+      const [shareMediaId, setShareMediaId] = useState(INITIAL_MEDIA[0].id);
+      const [sharePlatform, setSharePlatform] = useState('Signal / PDAP-Partner Messenger');
+      const [shareCheckResult, setShareCheckResult] = useState(null);
+
+      const [rxScenario, setRxScenario] = useState('low');
+      const [bypassType, setBypassType] = useState('screenshot');
+      const [bypassResult, setBypassResult] = useState(null);
+
+      const [incFilter, setIncFilter] = useState('ALL');
+      const [selectedIncident, setSelectedIncident] = useState(null);
+
+      const [govSettings, setGovSettings] = useState({
+        localOnlyAnalysis: true,
+        minimalEvidenceOnly: true,
+        autoEncryptVault: true,
+        receiveZeroTrust: true
+      });
+      const [appealText, setAppealText] = useState('');
+      const [appealSubmitted, setAppealSubmitted] = useState(false);
+      const [activeStage, setActiveStage] = useState(ARCHITECTURE_STAGES[0]);
+
+      const cardClass = darkMode ? 'glass-dark shadow-xl shadow-black/40' : 'glass-light shadow-lg shadow-slate-200/60';
+      const subTextClass = darkMode ? 'text-slate-400' : 'text-slate-600';
+      const borderClass = darkMode ? 'border-slate-800' : 'border-slate-200';
+
+      const handleFileSelect = (e) => {
+        const f = e.target.files?.[0];
+        if (!f) return;
+        setProtFile(f);
+        setProtName(f.name);
+        setProtPreview(URL.createObjectURL(f));
+        setLatestProtected(null);
+        setProtStepsDone(0);
+      };
+
+      const runProtectionWorkflow = async () => {
+        if (!user) {
+          notify('Please sign in first to seal media under your OS identity.', 'warn');
+          setActivePage('auth');
+          return;
+        }
+        if (!protName.trim()) {
+          notify('Please upload a media file or enter a media name first.', 'warn');
+          return;
+        }
+        setProtLoading(true);
+        setProtStepsDone(0);
+
+        for (let s = 1; s <= 6; s++) {
+          await new Promise(r => setTimeout(r, 240));
+          setProtStepsDone(s);
+        }
+
+        const sha256 = protFile ? await computeSHA256(protFile) : await computeSHA256(`${protName}-${Date.now()}`);
+        const fingerprint = generateSimulatedPerceptualHash(`${protName}-${sha256.slice(0, 12)}`);
+        const nowStr = new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }) + ' IST';
+        const newId = `PDAP-MED-${Math.floor(1000 + Math.random() * 9000)}`;
+
+        const record = {
+          id: newId,
+          name: protName,
+          description: protDesc || 'User-protected personal media asset',
+          type: protFile?.type || 'image/jpeg',
+          sha256,
+          fingerprint,
+          timestamp: nowStr,
+          device: `${user.deviceId} (Browser Prototype)`,
+          owner: user.name,
+          status: 'Protected & Verified',
+          version: 'Original',
+          policy: protPolicy,
+          previewUrl: protPreview || 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=600&q=80',
+          versions: [
+            {
+              ver: 'Original',
+              time: nowStr,
+              action: 'Initial OS Vault Seal & Provenance Anchor',
+              auth: '2FA Simulated Biometric + PIN',
+              hash: sha256,
+              parent: 'None (Root)'
+            }
+          ]
+        };
+
+        setMediaList(prev => [record, ...prev]);
+        setLatestProtected(record);
+        setActivities(prev => [{ time: 'Just now', text: `Protected & sealed ${record.name} (${record.id})`, type: 'ok' }, ...prev]);
+        setProtLoading(false);
+        notify(`Media sealed! SHA-256 & simulated fingerprint anchored to ${newId}.`, 'success');
+      };
+
+      const runVerification = async () => {
+        if (verifMode === 'upload' && verifFile) {
+          const h = await computeSHA256(verifFile);
+          setVerifHash(h);
+          const exactMatch = mediaList.find(m => m.sha256 === h || m.versions.some(v => v.hash === h));
+          if (exactMatch) {
+            setVerifResult({
+              status: 'Verified Original',
+              confidence: '100% Exact SHA-256 Cryptographic Match',
+              media: exactMatch,
+              note: 'Cryptographic digest matches an intact, unaltered provenance record in the local vault.'
+            });
+          } else {
+            const nameMatch = mediaList.find(m => m.name.toLowerCase() === verifFile.name.toLowerCase());
+            if (nameMatch) {
+              setVerifResult({
+                status: 'Modified Version',
+                confidence: 'Hash Mismatch vs. Registered Baseline (Demo Analysis)',
+                media: nameMatch,
+                note: 'File name matches a registered asset, but SHA-256 differs — indicating post-seal modification or re-encoding.'
+              });
+            } else {
+              setVerifResult({
+                status: 'Unknown Media',
+                confidence: 'No Local Provenance Anchor Found (Demo Analysis)',
+                media: null,
+                note: 'No matching SHA-256 or simulated perceptual fingerprint exists in this prototype vault.'
+              });
+            }
+          }
+          return;
+        }
+
+        const target = mediaList[0];
+        if (verifPreset === 'original') {
+          setVerifResult({
+            status: 'Verified Original',
+            confidence: '100% Exact SHA-256 Match',
+            media: target,
+            note: 'Cryptographic hash and simulated perceptual fingerprint match the signed provenance record.'
+          });
+        } else if (verifPreset === 'modified') {
+          setVerifResult({
+            status: 'Modified Version',
+            confidence: '89.4% Perceptual Similarity / Hash Diverged (Demo Analysis)',
+            media: target,
+            note: 'Cryptographic hash changed due to pixel edits, while simulated perceptual fingerprint links back to PDAP-MED-9041.'
+          });
+        } else if (verifPreset === 'reproduction') {
+          setVerifResult({
+            status: 'Possible Reproduction',
+            confidence: '81.7% Simulated Perceptual Similarity (Demo Analysis)',
+            media: target,
+            note: 'Metadata stripped and resolution altered (typical of screenshot or re-download). Flagged for user verification.'
+          });
+        } else {
+          setVerifResult({
+            status: 'Unknown Media',
+            confidence: '0% Vault Match (Demo Analysis)',
+            media: null,
+            note: 'Asset has no PDAP provenance record. Treat as unverified external media.'
+          });
+        }
+      };
+
+      const handleAuthorizedEdit = async () => {
+        if (!editAuthenticated) {
+          notify('Complete owner PIN/2FA authorization first.', 'warn');
+          return;
+        }
+        setEditProcessing(true);
+        await new Promise(r => setTimeout(r, 500));
+        const target = mediaList.find(m => m.id === editMediaId);
+        if (!target) return;
+
+        const nextVerNum = target.versions.length;
+        const nextVerLabel = `Version ${nextVerNum}`;
+        const nowStr = new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }) + ' IST';
+        const newHash = await computeSHA256(`${target.sha256}-${editAction}-${nowStr}`);
+
+        const newVersionEntry = {
+          ver: nextVerLabel,
+          time: nowStr,
+          action: editAction,
+          auth: 'Authorized Owner (2FA Verified)',
+          hash: newHash,
+          parent: target.versions[target.versions.length - 1].ver
+        };
+
+        setMediaList(prev => prev.map(m => m.id === target.id ? {
+          ...m,
+          version: nextVerLabel,
+          sha256: newHash,
+          timestamp: nowStr,
+          versions: [...m.versions, newVersionEntry]
+        } : m));
+
+        setActivities(prev => [{ time: 'Just now', text: `Authorized ${nextVerLabel} created for ${target.name}`, type: 'ok' }, ...prev]);
+        setEditProcessing(false);
+        notify(`${nextVerLabel} generated with updated SHA-256 & provenance link!`, 'success');
+      };
+
+      const runAiAnalysis = async () => {
+        setAiAnalyzing(true);
+        setAiOutcome(null);
+        for (let i = 1; i <= 5; i++) {
+          setAiStage(i);
+          await new Promise(r => setTimeout(r, 240));
+        }
+
+        const outcomes = {
+          enhancement: {
+            decision: 'ALLOW',
+            score: '8 / 100 (Low Risk)',
+            category: 'AI Enhancement / Lighting & Denoising',
+            policyCheck: 'Compliant — Benign photographic enhancement preserves subject identity without deception.',
+            explanation: 'Simulated OS classifier detects standard super-resolution / exposure correction. AI-generated or AI-enhanced pixels do not automatically imply harm.'
+          },
+          fictional: {
+            decision: 'ALLOW',
+            score: '14 / 100 (Low Risk)',
+            category: 'Harmless Fictional / Stylized Art',
+            policyCheck: 'Compliant — Clearly stylized non-deceptive illustration with provenance tag.',
+            explanation: 'Simulated analysis indicates non-photorealistic creative content with zero impersonation indicators.'
+          },
+          uncertain: {
+            decision: 'WARN',
+            score: '54 / 100 (Moderate Ambiguity)',
+            category: 'Unlabeled Synthetic Composite',
+            policyCheck: 'Transparency Advisory — Missing synthetic origin disclosure.',
+            explanation: 'Simulated artifact scan detects boundary blending around facial region. Recommended action: Attach provenance warning label before sharing.'
+          },
+          impersonation: {
+            decision: 'RESTRICT',
+            score: '82 / 100 (High Policy Risk)',
+            category: 'Impersonation / Deceptive Manipulation',
+            policyCheck: 'Policy Violation — Matches protected identity fingerprint without editing authorization.',
+            explanation: 'Simulated analysis flags high similarity to a protected personal portrait combined with unauthorized manipulation artifacts.'
+          },
+          harmful: {
+            decision: 'BLOCK',
+            score: '97 / 100 (Critical Harm Threshold)',
+            category: 'Prohibited Harmful Deepfake / Non-Consensual Abuse',
+            policyCheck: 'Severe Violation — Immediate egress block & incident escalation triggered.',
+            explanation: 'Simulated high-confidence harm detection. OS share sheet blocks outbound transmission and logs minimal forensic evidence.'
+          },
+          escalate: {
+            decision: 'REPORT / ESCALATE',
+            score: '99 / 100 (Verified Abuse Incident)',
+            category: 'Targeted Harassment / Coercive Synthetic Media',
+            policyCheck: 'Mandatory Escalation — Evidence bundle generated for user & platform trust/safety.',
+            explanation: 'Simulated critical incident workflow activated with user guidance and structured incident report.'
+          }
+        };
+
+        setAiOutcome(outcomes[aiScenario]);
+        setAiAnalyzing(false);
+      };
+
+      const runSafeShareCheck = () => {
+        const asset = mediaList.find(m => m.id === shareMediaId);
+        if (!asset) return;
+
+        const isRestrictedAsset = asset.policy === 'No External Sharing' || asset.status.includes('Restricted');
+        const isPartnerPlatform = sharePlatform.includes('PDAP-Partner');
+
+        if (isRestrictedAsset) {
+          setShareCheckResult({
+            level: 'BLOCKED',
+            title: 'Sharing Blocked by Owner Asset Policy',
+            detail: `"${asset.name}" is marked "${asset.policy}". The OS Safety Layer prevented outbound attachment to ${sharePlatform}.`
+          });
+          setActivities(prev => [{ time: 'Just now', text: `Blocked outbound share of restricted asset ${asset.name}`, type: 'block' }, ...prev]);
+        } else if (!isPartnerPlatform) {
+          setShareCheckResult({
+            level: 'WARNING',
+            title: 'Unverified External Platform — Provenance Enforcement Not Guaranteed',
+            detail: `${sharePlatform} does not integrate the PDAP OS handshake. Metadata may be stripped upon upload, and downstream misuse cannot be automatically blocked by this prototype.`
+          });
+        } else {
+          setShareCheckResult({
+            level: 'SAFE',
+            title: 'Verified Handshake — Provenance & Consent Rules Attached',
+            detail: `${sharePlatform} supports PDAP provenance headers. Sharing permitted with "${asset.policy}" policy attached.`
+          });
+        }
+      };
+
+      const runBypassSimulation = () => {
+        const map = {
+          screenshot: {
+            event: 'OS Viewport Screenshot Capture Detected',
+            fpStatus: 'Perceptual Fingerprint Preserved (88.6% Similarity)',
+            verdict: 'Possible Protected-Media Reproduction Detected',
+            detail: 'Screen buffer hook detected a capture overlapping a protected media window. Cryptographic SHA-256 changed, but simulated perceptual hashing still associates the capture with PDAP-MED-9041.'
+          },
+          download: {
+            event: 'Browser Cache / Direct Download Extraction',
+            fpStatus: 'Exact SHA-256 + Perceptual Match (100%)',
+            verdict: 'Protected Asset Tracked — Provenance Header Retained',
+            detail: 'Downloaded file retains its cryptographic signature; unauthorized re-upload to participating platforms triggers consent verification.'
+          },
+          edited: {
+            event: 'External Crop, Filter & Re-Compression',
+            fpStatus: 'Perceptual Fingerprint Match (83.1% Similarity)',
+            verdict: 'Possible Protected-Media Reproduction Detected',
+            detail: 'Despite EXIF stripping and JPEG re-compression, simulated perceptual hash distance remains below threshold, flagging a derivative match.'
+          },
+          rerecorded: {
+            event: 'Analog Camera Re-Recording (Screen-to-Phone)',
+            fpStatus: 'Degraded Signal (61.4% Low-Confidence Similarity)',
+            verdict: 'Partial Visual Similarity — Physical Capture Limitation Applies',
+            detail: 'Optical glare, moiré patterns, and perspective skew degrade automated fingerprinting. Physical re-capture via an external camera cannot be completely prevented by software.'
+          }
+        };
+        setBypassResult(map[bypassType]);
+      };
+
+      const downloadIncidentJSON = (inc) => {
+        const payload = {
+          framework: 'OS Digital Media Safety Layer (PDAP Prototype)',
+          disclaimer: 'Simulated academic prototype incident report — minimal privacy-preserving evidence bundle.',
+          incident: inc,
+          exportedAt: new Date().toISOString()
+        };
+        const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${inc.id}_Evidence_Report.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+        notify(`Downloaded ${inc.id}_Evidence_Report.json`, 'success');
+      };
+
+      const navGroups = [
+        {
+          key: 'core',
+          label: 'Overview & Identity',
+          items: [
+            { id: 'home', label: 'Home & Architecture', icon: 'home' },
+            { id: 'dashboard', label: 'Security Dashboard', icon: 'layout' },
+            { id: 'auth', label: 'User Auth & 2FA', icon: 'lock' },
+          ]
+        },
+        {
+          key: 'defense',
+          label: 'Media Protection & AI',
+          items: [
+            { id: 'protect', label: 'Protect My Media', icon: 'shieldCheck' },
+            { id: 'verify', label: 'Media Verification', icon: 'search' },
+            { id: 'edit', label: 'Authorized Editing', icon: 'edit' },
+            { id: 'aimisuse', label: 'AI Misuse Detection', icon: 'cpu' },
+          ]
+        },
+        {
+          key: 'governance',
+          label: 'Sharing, Defense & Ops',
+          items: [
+            { id: 'share', label: 'Safe Sharing', icon: 'share' },
+            { id: 'receive', label: 'Receiving-Side Shield', icon: 'inbox' },
+            { id: 'bypass', label: 'Bypass & Reproduction', icon: 'copy' },
+            { id: 'incidents', label: 'Incident Response', icon: 'alertTriangle' },
+            { id: 'privacy', label: 'Privacy & Governance', icon: 'scale' },
+            { id: 'arch12', label: '12-Stage System Flow', icon: 'layers' },
+          ]
+        }
+      ];
+
+      const filteredIncidents = incFilter === 'ALL' ? incidents : incidents.filter(i => i.severity === incFilter);
+
+      return (
+        <div className={`min-h-screen flex flex-col md:flex-row transition-colors duration-300 ${darkMode ? 'bg-[#040711] text-slate-100' : 'bg-slate-100 text-slate-900'}`}>
+          {toast && (
+            <div className={`fixed bottom-5 right-5 z-50 max-w-md px-4 py-3 rounded-xl shadow-2xl border flex items-center gap-3 animate-fade-in ${
+              toast.type === 'success' ? 'bg-emerald-950/95 border-emerald-500/50 text-emerald-100' :
+              toast.type === 'warn' ? 'bg-amber-950/95 border-amber-500/50 text-amber-100' :
+              'bg-slate-900/95 border-blue-500/50 text-blue-100'
+            }`}>
+              <Icon name={toast.type === 'success' ? 'checkCircle' : 'info'} className="w-5 h-5 shrink-0 text-orange-400" />
+              <span className="text-sm font-medium">{toast.msg}</span>
+            </div>
+          )}
+
+          <div className={`md:hidden flex items-center justify-between px-4 py-3 border-b ${borderClass} ${darkMode ? 'bg-[#080e1e]' : 'bg-white'}`}>
+            <div className="flex items-center gap-2.5">
+              <div className="p-2 rounded-lg bg-gradient-to-br from-blue-600 to-orange-500 text-white">
+                <Icon name="shield" className="w-5 h-5" />
+              </div>
+              <div>
+                <div className="font-bold text-sm leading-tight">OS Media Safety Layer</div>
+                <div className="text-[11px] text-orange-400 font-mono">PDAP PROTOTYPE</div>
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <button onClick={() => setDarkMode(!darkMode)} className="p-2 rounded-lg border border-slate-700/50">
+                <Icon name={darkMode ? 'sun' : 'moon'} className="w-4 h-4" />
+              </button>
+              <button onClick={() => setSidebarOpen(!sidebarOpen)} className="p-2 rounded-lg border border-slate-700/50">
+                <Icon name={sidebarOpen ? 'x' : 'menu'} className="w-5 h-5" />
+              </button>
+            </div>
+          </div>
+
+          <aside className={`${sidebarOpen ? 'fixed inset-0 z-40 block' : 'hidden'} md:block md:w-72 md:shrink-0 border-r ${borderClass} ${darkMode ? 'bg-[#070c1a]' : 'bg-white'} overflow-y-auto`}>
+            <div className="p-5 flex flex-col h-full justify-between">
+              <div>
+                <div className="flex items-center justify-between mb-6">
+                  <div className="flex items-center gap-3 cursor-pointer" onClick={() => { setActivePage('home'); setSidebarOpen(false); }}>
+                    <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-600 via-blue-500 to-orange-500 flex items-center justify-center text-white shadow-lg shadow-blue-600/25">
+                      <Icon name="shield" className="w-6 h-6" />
+                    </div>
+                    <div>
+                      <div className="font-extrabold text-sm tracking-tight">OS Media Safety</div>
+                      <div className="text-[11px] font-mono text-orange-400">PDAP v0.9 Prototype</div>
+                    </div>
+                  </div>
+                  <button onClick={() => setDarkMode(!darkMode)} title="Toggle Light/Dark Mode" className={`hidden md:flex p-2 rounded-lg border ${borderClass} hover:border-blue-500/50 transition`}>
+                    <Icon name={darkMode ? 'sun' : 'moon'} className="w-4 h-4 text-orange-400" />
+                  </button>
+                </div>
+
+                <div className={`mb-5 px-3 py-2.5 rounded-xl border ${darkMode ? 'bg-blue-950/30 border-blue-500/20' : 'bg-blue-50 border-blue-200'} flex items-center justify-between`}>
+                  <div className="flex items-center gap-2">
+                    <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse-glow"></span>
+                    <span className="text-xs font-semibold">OS Hook Simulation</span>
+                  </div>
+                  <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-orange-500/20 text-orange-400">ACTIVE</span>
+                </div>
+
+                <nav className="space-y-4">
+                  {navGroups.map(group => (
+                    <div key={group.key}>
+                      <button
+                        onClick={() => setExpandedGroups(prev => ({ ...prev, [group.key]: !prev[group.key] }))}
+                        className={`w-full flex items-center justify-between text-[11px] font-bold uppercase tracking-wider px-2 py-1 ${subTextClass} hover:text-orange-400 transition`}
+                      >
+                        <span>{group.label}</span>
+                        <Icon name={expandedGroups[group.key] ? 'chevronDown' : 'chevronRight'} className="w-3.5 h-3.5" />
+                      </button>
+                      {expandedGroups[group.key] && (
+                        <div className="mt-1.5 space-y-1">
+                          {group.items.map(item => {
+                            const active = activePage === item.id;
+                            return (
+                              <button
+                                key={item.id}
+                                onClick={() => { setActivePage(item.id); setSidebarOpen(false); }}
+                                className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all ${
+                                  active
+                                    ? 'bg-gradient-to-r from-blue-600 to-blue-500 text-white shadow-md shadow-blue-600/25'
+                                    : darkMode
+                                      ? 'text-slate-300 hover:bg-slate-800/70 hover:text-white'
+                                      : 'text-slate-700 hover:bg-slate-100'
+                                }`}
+                              >
+                                <Icon name={item.icon} className={`w-4 h-4 ${active ? 'text-orange-200' : 'text-blue-400'}`} />
+                                <span className="truncate">{item.label}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </nav>
+              </div>
+
+              <div className={`mt-6 pt-4 border-t ${borderClass}`}>
+                {user ? (
+                  <div className={`p-3 rounded-xl border ${borderClass} ${darkMode ? 'bg-slate-900/60' : 'bg-slate-50'}`}>
+                    <div className="flex items-center gap-2.5">
+                      <div className="w-9 h-9 rounded-full bg-gradient-to-tr from-orange-500 to-blue-600 flex items-center justify-center text-white font-bold text-sm">
+                        {user.name.charAt(0)}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="text-xs font-bold truncate">{user.name}</div>
+                        <div className="text-[11px] text-emerald-400 truncate">2FA Simulated Verified</div>
+                      </div>
+                    </div>
+                    <button
+                      onClick={() => { setUser(null); setActivePage('auth'); notify('Signed out of OS Safety Session.'); }}
+                      className="mt-2.5 w-full flex items-center justify-center gap-1.5 text-xs py-1.5 rounded-lg border border-red-500/30 text-red-400 hover:bg-red-500/10 transition"
+                    >
+                      <Icon name="logOut" className="w-3.5 h-3.5" /> Sign Out
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    onClick={() => setActivePage('auth')}
+                    className="w-full py-2.5 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-xs font-bold transition"
+                  >
+                    Sign In / Demo Account
+                  </button>
+                )}
+              </div>
+            </div>
+          </aside>
+
+          <main className="flex-1 overflow-y-auto">
+            <div className={`px-6 py-2.5 border-b ${borderClass} ${darkMode ? 'bg-orange-500/10 text-orange-200' : 'bg-orange-50 text-orange-900'} flex flex-wrap items-center justify-between gap-2 text-xs`}>
+              <div className="flex items-center gap-2">
+                <Icon name="info" className="w-4 h-4 text-orange-400 shrink-0" />
+                <span>
+                  <strong>Academic Prototype Disclosure:</strong> Web browsers cannot access raw OS kernel hooks or hardware biometrics. SHA-256 hashing is computed natively via Web Crypto API; perceptual fingerprinting, AI risk scoring, and OS hooks are interactive simulations.
+                </span>
+              </div>
+              <span className="font-mono text-[11px] px-2 py-0.5 rounded bg-blue-500/20 text-blue-300">
+                Vault Assets: {mediaList.length}
+              </span>
+            </div>
+
+            <div className="max-w-6xl mx-auto p-6 md:p-8 space-y-8 animate-fade-in">
+              {activePage === 'home' && (
+                <div className="space-y-8">
+                  <div className={`rounded-3xl p-8 md:p-12 border relative overflow-hidden ${cardClass}`}>
+                    <div className="absolute -top-24 -right-24 w-80 h-80 bg-blue-600/20 rounded-full blur-3xl pointer-events-none"></div>
+                    <div className="absolute -bottom-24 -left-24 w-80 h-80 bg-orange-500/15 rounded-full blur-3xl pointer-events-none"></div>
+
+                    <div className="relative z-10 max-w-3xl space-y-5">
+                      <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-blue-500/15 border border-blue-400/30 text-blue-300 text-xs font-semibold">
+                        <span className="w-2 h-2 rounded-full bg-orange-400 animate-ping"></span>
+                        <span>PDAP Framework • System-Level Digital Media Protection Prototype</span>
+                      </div>
+
+                      <h1 className="text-3xl md:text-5xl font-extrabold tracking-tight leading-tight">
+                        AI-Powered <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-400 via-cyan-300 to-orange-400">OS-Level Digital Media Safety</span>
+                      </h1>
+
+                      <p className="text-lg md:text-xl font-semibold text-orange-400">
+                        Protect Before Spread. Detect When Bypassed. Respond When Harm Occurs.
+                      </p>
+
+                      <p className={`text-sm md:text-base leading-relaxed ${subTextClass}`}>
+                        Modern deepfake and unauthorized media manipulation happen across fragmented apps and browsers. This prototype demonstrates how a unified <strong>Operating-System Safety Layer</strong> can cryptographically anchor personal media at creation, authorize legitimate edits, evaluate AI misuse risks locally, and generate privacy-minimal incident reports when harm occurs.
+                      </p>
+
+                      <div className="flex flex-wrap gap-3 pt-2">
+                        <button
+                          onClick={() => setActivePage('protect')}
+                          className="px-6 py-3 rounded-xl bg-gradient-to-r from-blue-600 to-blue-500 hover:from-blue-500 hover:to-blue-400 text-white font-bold text-sm shadow-lg shadow-blue-600/30 flex items-center gap-2 transition"
+                        >
+                          <span>Get Started — Protect Media</span>
+                          <Icon name="arrowRight" className="w-4 h-4" />
+                        </button>
+                        <button
+                          onClick={() => setActivePage('dashboard')}
+                          className="px-6 py-3 rounded-xl bg-orange-500/15 hover:bg-orange-500/25 border border-orange-500/40 text-orange-300 font-bold text-sm flex items-center gap-2 transition"
+                        >
+                          <Icon name="layout" className="w-4 h-4" />
+                          <span>Explore Dashboard</span>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+                    <div className={`lg:col-span-5 rounded-2xl p-6 border ${cardClass}`}>
+                      <h2 className="text-lg font-bold mb-1 flex items-center gap-2">
+                        <Icon name="layers" className="w-5 h-5 text-orange-400" />
+                        <span>OS-Level Position Architecture</span>
+                      </h2>
+                      <p className={`text-xs mb-5 ${subTextClass}`}>
+                        Positioned between untrusted applications and device hardware/storage.
+                      </p>
+
+                      <div className="space-y-3">
+                        <div className="p-4 rounded-xl border border-slate-700/80 bg-slate-900/70 text-center">
+                          <div className="text-xs font-mono text-slate-400 uppercase">User Space / External Ecosystem</div>
+                          <div className="font-bold text-sm text-slate-100 mt-1">Applications / AI Tools / Social Platforms</div>
+                        </div>
+                        <div className="flex justify-center text-blue-400">
+                          <Icon name="arrowDown" className="w-5 h-5" />
+                        </div>
+                        <div className="p-4 rounded-xl border-2 border-orange-500/70 bg-gradient-to-r from-blue-950/90 to-orange-950/50 text-center shadow-lg shadow-orange-500/10">
+                          <div className="text-xs font-mono text-orange-400 uppercase">Mediation & Provenance Kernel</div>
+                          <div className="font-extrabold text-base text-white mt-1">OS Digital Media Safety Layer (PDAP)</div>
+                          <div className="text-[11px] text-blue-200 mt-1">SHA-256 Vault • Perceptual Fingerprint • Consent & AI Policy Gate</div>
+                        </div>
+                        <div className="flex justify-center text-orange-400">
+                          <Icon name="arrowDown" className="w-5 h-5" />
+                        </div>
+                        <div className="p-4 rounded-xl border border-blue-500/40 bg-blue-950/30 text-center">
+                          <div className="text-xs font-mono text-blue-300 uppercase">Hardware & Identity Root</div>
+                          <div className="font-bold text-sm text-slate-100 mt-1">Device Keystore, Camera/Storage & User</div>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className={`lg:col-span-7 rounded-2xl p-6 border ${cardClass} space-y-4`}>
+                      <h2 className="text-lg font-bold flex items-center gap-2">
+                        <Icon name="activity" className="w-5 h-5 text-blue-400" />
+                        <span>Core Protection Lifecycle</span>
+                      </h2>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        {[
+                          { step: '01. Anchor at Origin', desc: 'Seal personal photos/videos with real SHA-256 hashes, timestamps, and simulated perceptual fingerprints.', page: 'protect' },
+                          { step: '02. Verify & Authorize Edits', desc: 'Maintain transparent version trees (Original → v1 → v2) requiring owner 2FA re-authentication.', page: 'edit' },
+                          { step: '03. Graduated AI Risk Policy', desc: 'Distinguish harmless AI enhancement from deceptive impersonation using 5 graduated policy actions.', page: 'aimisuse' },
+                          { step: '04. Two-Sided & Bypass Defense', desc: 'Protect recipients via inbound scans and detect cropped screenshots or re-uploads via similarity matching.', page: 'bypass' }
+                        ].map((item, idx) => (
+                          <div
+                            key={idx}
+                            onClick={() => setActivePage(item.page)}
+                            className={`p-4 rounded-xl border ${borderClass} hover:border-blue-500/50 cursor-pointer transition ${darkMode ? 'bg-slate-900/50' : 'bg-white'}`}
+                          >
+                            <div className="text-xs font-mono font-bold text-orange-400">{item.step}</div>
+                            <p className={`text-xs mt-1.5 leading-relaxed ${subTextClass}`}>{item.desc}</p>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {activePage === 'dashboard' && (
+                <div className="space-y-6">
+                  <div className="flex flex-wrap items-center justify-between gap-4">
+                    <div>
+                      <h1 className="text-2xl font-extrabold">OS Security Command Dashboard</h1>
+                      <p className={`text-sm ${subTextClass}`}>Real-time telemetry across protected assets, provenance checks, and simulated policy interceptions.</p>
+                    </div>
+                    <button onClick={() => setActivePage('protect')} className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold flex items-center gap-2">
+                      <Icon name="upload" className="w-4 h-4" /> Protect New Media
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-2 lg:grid-cols-6 gap-4">
+                    {[
+                      { label: 'Protected Media', val: mediaList.length, color: 'text-blue-400' },
+                      { label: 'Verified Originals', val: mediaList.filter(m => m.status.includes('Verified')).length, color: 'text-emerald-400' },
+                      { label: 'Modified Versions', val: mediaList.reduce((acc, m) => acc + (m.versions.length - 1), 0), color: 'text-cyan-400' },
+                      { label: 'Risk Alerts', val: 4, color: 'text-amber-400' },
+                      { label: 'Blocked Shares', val: 2, color: 'text-orange-400' },
+                      { label: 'Active Incidents', val: incidents.length, color: 'text-red-400' },
+                    ].map((stat, i) => (
+                      <div key={i} className={`p-4 rounded-2xl border ${cardClass}`}>
+                        <div className={`text-2xl font-extrabold font-mono ${stat.color}`}>{stat.val}</div>
+                        <div className={`text-xs mt-1 font-medium ${subTextClass}`}>{stat.label}</div>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                    <div className={`lg:col-span-7 p-6 rounded-2xl border ${cardClass}`}>
+                      <h2 className="text-base font-bold mb-4">7-Day OS Media Interception & Verification Telemetry</h2>
+                      <div className="space-y-3.5">
+                        {[
+                          { day: 'Mon', verified: 85, warned: 10, blocked: 5 },
+                          { day: 'Tue', verified: 78, warned: 15, blocked: 7 },
+                          { day: 'Wed', verified: 92, warned: 6, blocked: 2 },
+                          { day: 'Thu', verified: 70, warned: 18, blocked: 12 },
+                          { day: 'Fri', verified: 88, warned: 9, blocked: 3 },
+                          { day: 'Sat', verified: 81, warned: 13, blocked: 6 },
+                          { day: 'Sun', verified: 90, warned: 7, blocked: 3 },
+                        ].map((row, idx) => (
+                          <div key={idx} className="flex items-center gap-3 text-xs">
+                            <span className="w-9 font-mono text-slate-400">{row.day}</span>
+                            <div className="flex-1 h-3 rounded-full bg-slate-800 overflow-hidden flex">
+                              <div style={{ width: `${row.verified}%` }} className="bg-blue-500"></div>
+                              <div style={{ width: `${row.warned}%` }} className="bg-amber-400"></div>
+                              <div style={{ width: `${row.blocked}%` }} className="bg-orange-500"></div>
+                            </div>
+                            <span className="w-12 text-right font-mono text-slate-400">{row.verified}% ok</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className={`lg:col-span-5 p-6 rounded-2xl border ${cardClass}`}>
+                      <h2 className="text-base font-bold mb-4">Recent OS Safety Activity</h2>
+                      <div className="space-y-3">
+                        {activities.slice(0, 5).map((act, i) => (
+                          <div key={i} className={`p-3 rounded-xl border ${borderClass} flex items-start gap-3`}>
+                            <span className={`mt-1 w-2 h-2 rounded-full shrink-0 ${
+                              act.type === 'block' ? 'bg-red-400' : act.type === 'warn' ? 'bg-amber-400' : 'bg-emerald-400'
+                            }`}></span>
+                            <div className="min-w-0 flex-1">
+                              <div className="text-xs font-medium leading-snug">{act.text}</div>
+                              <div className="text-[11px] font-mono text-slate-400 mt-1">{act.time}</div>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {activePage === 'auth' && (
+                <div className="max-w-xl mx-auto space-y-6">
+                  <div className={`p-6 md:p-8 rounded-2xl border ${cardClass}`}>
+                    <div className="flex items-center justify-between mb-6">
+                      <div>
+                        <h1 className="text-xl font-extrabold">OS Identity & Two-Step Verification</h1>
+                        <p className={`text-xs mt-1 ${subTextClass}`}>Simulated hardware biometric + PIN verification gate.</p>
+                      </div>
+                      <div className="flex rounded-lg border border-slate-700 overflow-hidden text-xs">
+                        <button onClick={() => { setAuthMode('login'); setAuthStep(1); }} className={`px-3 py-1.5 font-semibold ${authMode === 'login' ? 'bg-blue-600 text-white' : ''}`}>Login</button>
+                        <button onClick={() => { setAuthMode('register'); setAuthStep(1); }} className={`px-3 py-1.5 font-semibold ${authMode === 'register' ? 'bg-blue-600 text-white' : ''}`}>Register</button>
+                      </div>
+                    </div>
+
+                    {authStep === 1 ? (
+                      <div className="space-y-4">
+                        {authMode === 'register' && (
+                          <div>
+                            <label className="block text-xs font-semibold mb-1">Full Name</label>
+                            <input value={authName} onChange={e => setAuthName(e.target.value)} className={`w-full px-3.5 py-2.5 rounded-xl border ${borderClass} bg-slate-900/70 text-sm`} />
+                          </div>
+                        )}
+                        <div>
+                          <label className="block text-xs font-semibold mb-1">Email Address</label>
+                          <input type="email" value={authEmail} onChange={e => setAuthEmail(e.target.value)} className={`w-full px-3.5 py-2.5 rounded-xl border ${borderClass} bg-slate-900/70 text-sm`} />
+                        </div>
+                        <div>
+                          <label className="block text-xs font-semibold mb-1">Master Password</label>
+                          <div className="relative">
+                            <input type={showPass ? 'text' : 'password'} value={authPass} onChange={e => setAuthPass(e.target.value)} className={`w-full px-3.5 py-2.5 rounded-xl border ${borderClass} bg-slate-900/70 text-sm pr-10`} />
+                            <button type="button" onClick={() => setShowPass(!showPass)} className="absolute right-3 top-2.5 text-slate-400">
+                              <Icon name={showPass ? 'eyeOff' : 'eye'} className="w-4 h-4" />
+                            </button>
+                          </div>
+                        </div>
+
+                        <div className="flex flex-wrap gap-3 pt-2">
+                          <button onClick={() => setAuthStep(2)} className="flex-1 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-sm font-bold transition">
+                            Continue to Step 2 (2FA Gate)
+                          </button>
+                          <button
+                            onClick={() => {
+                              setUser({
+                                name: 'Aarav Sharma (Demo)',
+                                email: 'aarav.sharma@pdap-lab.edu',
+                                role: 'Device Owner',
+                                deviceId: 'DEV-OS-8841-ALPHA',
+                                twoFactorVerified: true
+                              });
+                              notify('Signed in with Demo Owner Account!', 'success');
+                              setActivePage('dashboard');
+                            }}
+                            className="px-4 py-2.5 rounded-xl border border-orange-500/40 bg-orange-500/15 text-orange-300 text-xs font-bold"
+                          >
+                            Instant Demo Account
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="space-y-5">
+                        <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-200">
+                          <strong>Prototype Note:</strong> Web browsers cannot access native OS biometric hardware directly without platform enrollment. Step 1 below demonstrates a simulated OS biometric challenge.
+                        </div>
+
+                        <div className={`p-4 rounded-xl border ${borderClass} flex items-center justify-between`}>
+                          <div className="flex items-center gap-3">
+                            <Icon name="fingerprint" className={`w-7 h-7 ${biometricScanned ? 'text-emerald-400' : 'text-orange-400'}`} />
+                            <div>
+                              <div className="text-sm font-bold">1. Device Biometric Check (Simulated)</div>
+                              <div className="text-xs text-slate-400">{biometricScanned ? 'Simulated sensor match confirmed' : 'Click to simulate OS fingerprint/face prompt'}</div>
+                            </div>
+                          </div>
+                          <button
+                            onClick={() => setBiometricScanned(true)}
+                            className={`px-3.5 py-2 rounded-lg text-xs font-bold ${biometricScanned ? 'bg-emerald-600 text-white' : 'bg-orange-500 text-white'}`}
+                          >
+                            {biometricScanned ? 'Verified ✓' : 'Simulate Scan'}
+                          </button>
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-semibold mb-1">2. Device Security PIN (Demo PIN: 2026)</label>
+                          <input value={authPin} onChange={e => setAuthPin(e.target.value)} maxLength={6} className={`w-full px-3.5 py-2.5 rounded-xl border ${borderClass} bg-slate-900/70 font-mono text-sm`} />
+                        </div>
+
+                        <div className="flex gap-3">
+                          <button onClick={() => setAuthStep(1)} className="px-4 py-2.5 rounded-xl border border-slate-700 text-xs font-semibold">Back</button>
+                          <button
+                            onClick={() => {
+                              if (!biometricScanned) {
+                                notify('Please complete the simulated biometric check first.', 'warn');
+                                return;
+                              }
+                              setUser({
+                                name: authName || 'Aarav Sharma',
+                                email: authEmail,
+                                role: 'Device Owner (2FA Verified)',
+                                deviceId: 'DEV-OS-8841-ALPHA',
+                                twoFactorVerified: true
+                              });
+                              notify('Two-step authentication complete! OS Media Signing Key unlocked.', 'success');
+                              setActivePage('protect');
+                            }}
+                            className="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-bold"
+                          >
+                            Complete 2FA & Unlock Vault
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {activePage === 'protect' && (
+                <div className="space-y-6">
+                  <div>
+                    <h1 className="text-2xl font-extrabold">Protect My Media (Origin Sealing)</h1>
+                    <p className={`text-sm ${subTextClass}`}>Anchor personal photos or videos with a real Web Crypto SHA-256 hash and a simulated perceptual fingerprint.</p>
+                  </div>
+
+                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                    <div className={`lg:col-span-6 p-6 rounded-2xl border ${cardClass} space-y-4`}>
+                      <label className="block border-2 border-dashed border-blue-500/40 hover:border-orange-400 rounded-2xl p-6 text-center cursor-pointer transition bg-blue-500/5">
+                        <Icon name="upload" className="w-8 h-8 mx-auto text-blue-400 mb-2" />
+                        <div className="text-sm font-bold">Upload Image or Video File</div>
+                        <div className="text-xs text-slate-400 mt-1">Supports JPG, PNG, WEBP, MP4, MOV (Processed locally in browser)</div>
+                        <input type="file" accept="image/*,video/*" onChange={handleFileSelect} className="hidden" />
+                      </label>
+
+                      {protPreview && (
+                        <div className="rounded-xl overflow-hidden border border-slate-700 bg-black/40">
+                          {protFile?.type?.startsWith('video/') ? (
+                            <video src={protPreview} controls className="w-full max-h-48 object-contain" />
+                          ) : (
+                            <img src={protPreview} alt="Preview" className="w-full max-h-48 object-cover" />
+                          )}
+                        </div>
+                      )}
+
+                      <div>
+                        <label className="block text-xs font-semibold mb-1">Media Title / Identifier</label>
+                        <input value={protName} onChange={e => setProtName(e.target.value)} placeholder="e.g., Campus_Seminar_Photo.jpg" className={`w-full px-3.5 py-2.5 rounded-xl border ${borderClass} bg-slate-900/70 text-sm`} />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold mb-1">Provenance Description</label>
+                        <input value={protDesc} onChange={e => setProtDesc(e.target.value)} placeholder="Context, event, or usage notes" className={`w-full px-3.5 py-2.5 rounded-xl border ${borderClass} bg-slate-900/70 text-sm`} />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold mb-1">Owner Consent & Sharing Policy</label>
+                        <select value={protPolicy} onChange={e => setProtPolicy(e.target.value)} className={`w-full px-3.5 py-2.5 rounded-xl border ${borderClass} bg-slate-900/70 text-sm`}>
+                          <option>Strict Consent Required</option>
+                          <option>Attribution Required</option>
+                          <option>No External Sharing</option>
+                        </select>
+                      </div>
+
+                      <button onClick={runProtectionWorkflow} disabled={protLoading} className="w-full py-3 rounded-xl bg-gradient-to-r from-blue-600 to-orange-500 hover:opacity-95 text-white font-bold text-sm shadow-lg transition">
+                        {protLoading ? 'Executing OS Sealing Pipeline...' : 'Protect Media & Generate Provenance'}
+                      </button>
+                    </div>
+
+                    <div className={`lg:col-span-6 p-6 rounded-2xl border ${cardClass} space-y-5`}>
+                      <h2 className="text-base font-bold">OS Sealing Pipeline Stages</h2>
+                      <div className="space-y-2.5">
+                        {[
+                          '1. User & Device Identity Authentication',
+                          '2. Simulated Perceptual Fingerprint Extraction',
+                          '3. Real Cryptographic SHA-256 Digest Computation',
+                          '4. Trusted Protection Timestamp Binding',
+                          '5. User / Device Attestation Record',
+                          '6. Immutable Provenance Record Creation'
+                        ].map((label, idx) => {
+                          const done = protStepsDone >= idx + 1;
+                          return (
+                            <div key={idx} className={`px-3.5 py-2.5 rounded-xl border flex items-center justify-between text-xs ${
+                              done ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-200' : `${borderClass} text-slate-400`
+                            }`}>
+                              <span>{label}</span>
+                              <span className="font-mono font-bold">{done ? 'DONE ✓' : 'READY'}</span>
+                            </div>
+                          );
+                        })}
+                      </div>
+
+                      <div className="p-3.5 rounded-xl bg-blue-950/40 border border-blue-500/30 text-xs text-blue-200">
+                        <strong>Technical Distinction:</strong> The <strong>SHA-256 hash</strong> is a real cryptographic digest verifying exact bit-level integrity. Detecting visually similar or cropped edits requires a separate <strong>perceptual fingerprint</strong> (simulated in this prototype).
+                      </div>
+
+                      {latestProtected && (
+                        <div className="p-4 rounded-xl border border-emerald-500/40 bg-emerald-950/20 space-y-2 text-xs animate-fade-in">
+                          <div className="flex items-center justify-between">
+                            <span className="font-extrabold text-emerald-300 text-sm">PROVENANCE CERTIFICATE ISSUED</span>
+                            <span className="font-mono px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300">{latestProtected.id}</span>
+                          </div>
+                          <div><strong>SHA-256 (Real):</strong> <span className="font-mono break-all text-slate-300">{latestProtected.sha256}</span></div>
+                          <div><strong>Perceptual ID (Simulated):</strong> <span className="font-mono text-orange-300">{latestProtected.fingerprint}</span></div>
+                          <div><strong>Timestamp:</strong> {latestProtected.timestamp}</div>
+                          <div><strong>Status:</strong> {latestProtected.status} ({latestProtected.version})</div>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {activePage === 'verify' && (
+                <div className="space-y-6">
+                  <div>
+                    <h1 className="text-2xl font-extrabold">Media Authentication & Provenance Check</h1>
+                    <p className={`text-sm ${subTextClass}`}>Inspect uploaded media or test preset scenarios against registered vault records.</p>
+                  </div>
+
+                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                    <div className={`lg:col-span-5 p-6 rounded-2xl border ${cardClass} space-y-4`}>
+                      <div className="flex rounded-xl border border-slate-700 overflow-hidden text-xs">
+                        <button onClick={() => setVerifMode('preset')} className={`flex-1 py-2 font-bold ${verifMode === 'preset' ? 'bg-blue-600 text-white' : ''}`}>Demo Scenarios</button>
+                        <button onClick={() => setVerifMode('upload')} className={`flex-1 py-2 font-bold ${verifMode === 'upload' ? 'bg-blue-600 text-white' : ''}`}>Upload File</button>
+                      </div>
+
+                      {verifMode === 'preset' ? (
+                        <div className="space-y-2">
+                          <label className="block text-xs font-semibold">Select Verification Scenario</label>
+                          {[
+                            { id: 'original', label: 'Exact Vault Original (PDAP-MED-9041)' },
+                            { id: 'modified', label: 'Color-Edited / Cropped Derivative' },
+                            { id: 'reproduction', label: 'Social Media Re-Download / Screenshot' },
+                            { id: 'unknown', label: 'Unregistered External Image' }
+                          ].map(opt => (
+                            <label key={opt.id} className={`flex items-center gap-2.5 p-3 rounded-xl border cursor-pointer text-xs ${verifPreset === opt.id ? 'border-orange-500 bg-orange-500/10' : borderClass}`}>
+                              <input type="radio" checked={verifPreset === opt.id} onChange={() => setVerifPreset(opt.id)} />
+                              <span>{opt.label}</span>
+                            </label>
+                          ))}
+                        </div>
+                      ) : (
+                        <div className="space-y-3">
+                          <input type="file" onChange={e => setVerifFile(e.target.files?.[0] || null)} className="text-xs w-full" />
+                          {verifHash && <div className="text-[11px] font-mono break-all text-slate-400">Computed SHA-256: {verifHash}</div>}
+                        </div>
+                      )}
+
+                      <button onClick={runVerification} className="w-full py-3 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-sm">
+                        Verify Media Provenance
+                      </button>
+                    </div>
+
+                    <div className={`lg:col-span-7 p-6 rounded-2xl border ${cardClass}`}>
+                      <div className="flex items-center justify-between mb-4">
+                        <h2 className="text-base font-bold">Verification & Lineage Report</h2>
+                        <span className="text-[11px] font-mono px-2.5 py-1 rounded bg-orange-500/20 text-orange-300">DEMO ANALYSIS</span>
+                      </div>
+
+                      {!verifResult ? (
+                        <div className={`text-sm py-12 text-center ${subTextClass}`}>Run a verification check to inspect hash comparison and provenance history.</div>
+                      ) : (
+                        <div className="space-y-4 text-xs animate-fade-in">
+                          <div className="p-4 rounded-xl border border-blue-500/30 bg-blue-950/30 flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                              <div className="text-[11px] uppercase text-slate-400">Verification Verdict</div>
+                              <div className="text-lg font-extrabold text-orange-400">{verifResult.status}</div>
+                            </div>
+                            <span className="font-mono px-3 py-1 rounded-full bg-slate-900 border border-slate-700">{verifResult.confidence}</span>
+                          </div>
+                          <p className="leading-relaxed text-slate-300">{verifResult.note}</p>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {activePage === 'edit' && (
+                <div className="space-y-6">
+                  <div>
+                    <h1 className="text-2xl font-extrabold">Authorized Editing & Provenance Version Control</h1>
+                    <p className={`text-sm ${subTextClass}`}>Prevent unauthorized tampering by requiring owner re-authentication before minting new media versions.</p>
+                  </div>
+
+                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                    <div className={`lg:col-span-5 p-6 rounded-2xl border ${cardClass} space-y-4`}>
+                      <div>
+                        <label className="block text-xs font-semibold mb-1">1. Select Protected Media</label>
+                        <select value={editMediaId} onChange={e => setEditMediaId(e.target.value)} className={`w-full px-3.5 py-2.5 rounded-xl border ${borderClass} bg-slate-900/70 text-sm`}>
+                          {mediaList.map(m => (
+                            <option key={m.id} value={m.id}>{m.id} — {m.name} ({m.version})</option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold mb-1">2. Select Authorized Editing Activity</label>
+                        <select value={editAction} onChange={e => setEditAction(e.target.value)} className={`w-full px-3.5 py-2.5 rounded-xl border ${borderClass} bg-slate-900/70 text-sm`}>
+                          <option>Color Grading & Noise Reduction</option>
+                          <option>Resolution Resize & Social Crop</option>
+                          <option>Privacy Blur / Background Redaction</option>
+                        </select>
+                      </div>
+
+                      <div className={`p-3.5 rounded-xl border ${borderClass} space-y-2.5`}>
+                        <div className="text-xs font-bold text-orange-400">3. Owner Re-Authentication Gate (Demo PIN: 2026)</div>
+                        <div className="flex gap-2">
+                          <input
+                            type="password"
+                            value={editAuthPin}
+                            onChange={e => setEditAuthPin(e.target.value)}
+                            placeholder="Enter PIN (2026)"
+                            className={`flex-1 px-3 py-2 rounded-lg border ${borderClass} bg-slate-900/70 text-xs font-mono`}
+                          />
+                          <button
+                            onClick={() => {
+                              if (editAuthPin === '2026') {
+                                setEditAuthenticated(true);
+                                notify('Owner editing session authorized!', 'success');
+                              } else {
+                                notify('Invalid PIN. Use 2026 for prototype demo.', 'warn');
+                              }
+                            }}
+                            className="px-3.5 py-2 rounded-lg bg-emerald-600 text-white text-xs font-bold"
+                          >
+                            {editAuthenticated ? 'Unlocked ✓' : 'Authorize'}
+                          </button>
+                        </div>
+                      </div>
+
+                      <button onClick={handleAuthorizedEdit} disabled={editProcessing} className="w-full py-3 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-sm">
+                        {editProcessing ? 'Minting New Provenance Version...' : 'Apply Authorized Edit & Save New Version'}
+                      </button>
+                    </div>
+
+                    <div className={`lg:col-span-7 p-6 rounded-2xl border ${cardClass} space-y-4`}>
+                      <h2 className="text-base font-bold">Provenance Version Lineage</h2>
+                      {(() => {
+                        const selected = mediaList.find(m => m.id === editMediaId) || mediaList[0];
+                        return (
+                          <div className="space-y-4">
+                            <div className="flex flex-wrap items-center gap-2 text-xs font-mono">
+                              {selected.versions.map((v, i) => (
+                                <React.Fragment key={v.ver}>
+                                  <span className="px-3 py-1 rounded-lg bg-blue-500/20 border border-blue-400/40 text-blue-200 font-bold">{v.ver}</span>
+                                  {i < selected.versions.length - 1 && <span className="text-orange-400">→</span>}
+                                </React.Fragment>
+                              ))}
+                            </div>
+
+                            <div className="space-y-3">
+                              {selected.versions.map((v, idx) => (
+                                <div key={idx} className={`p-4 rounded-xl border ${borderClass} ${darkMode ? 'bg-slate-900/50' : 'bg-white'} text-xs space-y-1`}>
+                                  <div className="flex items-center justify-between">
+                                    <span className="font-extrabold text-orange-400">{v.ver}</span>
+                                    <span className="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 font-mono">{v.auth}</span>
+                                  </div>
+                                  <div className="font-semibold">{v.action}</div>
+                                  <div className="text-slate-400">Timestamp: {v.time} • Parent: <span className="text-blue-300">{v.parent}</span></div>
+                                  <div className="font-mono text-[11px] text-slate-400 break-all">SHA-256: {v.hash}</div>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        );
+                      })()}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {activePage === 'aimisuse' && (
+                <div className="space-y-6">
+                  <div>
+                    <h1 className="text-2xl font-extrabold">AI Misuse Detection & Graduated Policy Engine</h1>
+                    <p className={`text-sm ${subTextClass}`}>Core Principle: <strong>AI-generated content does not automatically mean harmful.</strong> Simulated OS classifiers evaluate intent, consent, and deception risk.</p>
+                  </div>
+
+                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                    <div className={`lg:col-span-5 p-6 rounded-2xl border ${cardClass} space-y-4`}>
+                      <div>
+                        <label className="block text-xs font-semibold mb-1.5">Select Simulated Content Scenario</label>
+                        <div className="space-y-2">
+                          {[
+                            { id: 'enhancement', label: '1. AI Photo Enhancement / Upscaling (ALLOW)' },
+                            { id: 'fictional', label: '2. Harmless Fictional / Stylized Artwork (ALLOW)' },
+                            { id: 'uncertain', label: '3. Unlabeled Synthetic Face Composite (WARN)' },
+                            { id: 'impersonation', label: '4. Deceptive Identity Impersonation (RESTRICT)' },
+                            { id: 'harmful', label: '5. Prohibited Harmful Deepfake (BLOCK)' },
+                            { id: 'escalate', label: '6. Targeted Coercive Abuse (REPORT / ESCALATE)' }
+                          ].map(s => (
+                            <label key={s.id} className={`flex items-center gap-2.5 p-2.5 rounded-xl border cursor-pointer text-xs ${aiScenario === s.id ? 'border-blue-500 bg-blue-500/15' : borderClass}`}>
+                              <input type="radio" checked={aiScenario === s.id} onChange={() => setAiScenario(s.id)} />
+                              <span>{s.label}</span>
+                            </label>
+                          ))}
+                        </div>
+                      </div>
+
+                      <button onClick={runAiAnalysis} disabled={aiAnalyzing} className="w-full py-3 rounded-xl bg-gradient-to-r from-blue-600 to-orange-500 text-white font-bold text-sm">
+                        {aiAnalyzing ? 'Running Simulated OS Pipeline...' : 'Run OS AI Risk Analysis'}
+                      </button>
+                    </div>
+
+                    <div className={`lg:col-span-7 p-6 rounded-2xl border ${cardClass} space-y-5`}>
+                      <div className="grid grid-cols-5 gap-2 text-center text-[11px]">
+                        {['Uploaded Media', 'OS AI Analysis', 'Risk Assessment', 'Policy Assessment', 'Final Decision'].map((st, idx) => (
+                          <div key={idx} className={`p-2 rounded-xl border font-semibold ${aiStage >= idx + 1 ? 'border-emerald-500/50 bg-emerald-500/15 text-emerald-200' : `${borderClass} text-slate-400`}`}>
+                            {st}
+                          </div>
+                        ))}
+                      </div>
+
+                      {aiOutcome && (
+                        <div className="p-4 rounded-xl border border-orange-500/40 bg-slate-900/80 space-y-2 text-xs animate-fade-in">
+                          <div className="flex items-center justify-between">
+                            <span className="text-lg font-extrabold text-orange-400">DECISION: {aiOutcome.decision}</span>
+                            <span className="font-mono px-2.5 py-1 rounded bg-blue-500/20 text-blue-300">{aiOutcome.score}</span>
+                          </div>
+                          <div><strong>Classification:</strong> {aiOutcome.category}</div>
+                          <div><strong>Policy Evaluation:</strong> {aiOutcome.policyCheck}</div>
+                          <p className="text-slate-300 leading-relaxed pt-1">{aiOutcome.explanation}</p>
+                        </div>
+                      )}
+
+                      <table className="w-full text-left text-xs border border-slate-800 rounded-xl overflow-hidden">
+                        <thead className="bg-slate-900/90 text-slate-300">
+                          <tr>
+                            <th className="p-2.5">AI Landscape</th>
+                            <th className="p-2.5">Expected Policy</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-800">
+                          <tr><td className="p-2.5">AI Enhancement</td><td className="p-2.5 text-emerald-400 font-bold">Allow</td></tr>
+                          <tr><td className="p-2.5">Harmless Fictional Content</td><td className="p-2.5 text-emerald-400 font-bold">Allow</td></tr>
+                          <tr><td className="p-2.5">Impersonation / Deceptive Manipulation</td><td className="p-2.5 text-amber-400 font-bold">Restrict / Review</td></tr>
+                          <tr><td className="p-2.5">Prohibited Harmful Deepfake</td><td className="p-2.5 text-red-400 font-bold">Block / Restrict</td></tr>
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {activePage === 'share' && (
+                <div className="space-y-6">
+                  <div>
+                    <h1 className="text-2xl font-extrabold">Safe Media-Sharing Handshake</h1>
+                    <p className={`text-sm ${subTextClass}`}>Enforce owner consent policies before media leaves the device via the OS share sheet.</p>
+                  </div>
+
+                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                    <div className={`lg:col-span-6 p-6 rounded-2xl border ${cardClass} space-y-4`}>
+                      <div>
+                        <label className="block text-xs font-semibold mb-1">Select Protected Media</label>
+                        <select value={shareMediaId} onChange={e => setShareMediaId(e.target.value)} className={`w-full px-3.5 py-2.5 rounded-xl border ${borderClass} bg-slate-900/70 text-sm`}>
+                          {mediaList.map(m => (
+                            <option key={m.id} value={m.id}>{m.name} — [{m.policy}]</option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold mb-1">Select Destination Platform</label>
+                        <select value={sharePlatform} onChange={e => setSharePlatform(e.target.value)} className={`w-full px-3.5 py-2.5 rounded-xl border ${borderClass} bg-slate-900/70 text-sm`}>
+                          <option>Signal / PDAP-Partner Messenger</option>
+                          <option>Unverified Public Social Feed (No PDAP Support)</option>
+                        </select>
+                      </div>
+
+                      <button onClick={runSafeShareCheck} className="w-full py-3 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-sm">
+                        Verify Sharing Permissions
+                      </button>
+
+                      {shareCheckResult && (
+                        <div className="p-4 rounded-xl border border-orange-500/40 bg-slate-900/80 text-xs space-y-1.5">
+                          <div className="font-extrabold text-sm text-orange-400">{shareCheckResult.title}</div>
+                          <p className="leading-relaxed text-slate-300">{shareCheckResult.detail}</p>
+                        </div>
+                      )}
+                    </div>
+
+                    <div className={`lg:col-span-6 p-6 rounded-2xl border ${cardClass} space-y-4`}>
+                      <div className="space-y-2.5 text-center text-xs">
+                        <div className="p-3.5 rounded-xl border border-blue-500/40 bg-blue-950/30 font-bold">Operating System</div>
+                        <div className="text-orange-400">↓</div>
+                        <div className="p-3.5 rounded-xl border border-slate-700 bg-slate-900/70 font-bold">Supported Social / Messaging Platforms</div>
+                        <div className="text-orange-400">↓</div>
+                        <div className="p-3.5 rounded-xl border border-emerald-500/40 bg-emerald-950/30 font-bold">Platform Safety Systems</div>
+                      </div>
+                      <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-200">
+                        <strong>Limitation Notice:</strong> Unsupported platforms and websites cannot be guaranteed to enforce the framework.
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {activePage === 'receive' && (
+                <div className="space-y-6">
+                  <div>
+                    <h1 className="text-2xl font-extrabold">Receiving-Side Media Safety Shield</h1>
+                    <p className={`text-sm ${subTextClass}`}>Protection should not depend only on the sender behaving correctly.</p>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    {[
+                      { id: 'low', tier: 'LOW RISK — ALLOW', color: 'emerald', desc: 'Valid provenance signature, zero manipulation indicators. Safe to view normally.' },
+                      { id: 'med', tier: 'MEDIUM RISK — WARNING / REVIEW', color: 'amber', desc: 'Perceptual fingerprint matches a protected portrait, but provenance header was stripped.' },
+                      { id: 'high', tier: 'HIGH RISK — RESTRICT / BLOCK OPENING', color: 'red', desc: 'Simulated detector flags high-confidence non-consensual synthetic manipulation.' }
+                    ].map(card => (
+                      <div key={card.id} className={`p-5 rounded-2xl border ${cardClass}`}>
+                        <div className={`text-xs font-extrabold font-mono text-${card.color}-400`}>{card.tier}</div>
+                        <p className={`text-xs mt-2 leading-relaxed ${subTextClass}`}>{card.desc}</p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {activePage === 'bypass' && (
+                <div className="space-y-6">
+                  <div>
+                    <h1 className="text-2xl font-extrabold">Bypass & Reproduction Detection Simulation</h1>
+                    <p className={`text-sm ${subTextClass}`}>Evaluating screenshots, downloads, edits, and camera re-recording.</p>
+                  </div>
+
+                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                    <div className={`lg:col-span-5 p-6 rounded-2xl border ${cardClass} space-y-4`}>
+                      {[
+                        { id: 'screenshot', label: '1. Screenshot Simulation' },
+                        { id: 'download', label: '2. Download Simulation' },
+                        { id: 'edited', label: '3. Edited Media Simulation' },
+                        { id: 'rerecorded', label: '4. Re-Recorded Media Simulation' }
+                      ].map(b => (
+                        <button
+                          key={b.id}
+                          onClick={() => setBypassType(b.id)}
+                          className={`w-full text-left px-4 py-3 rounded-xl border text-xs font-semibold ${bypassType === b.id ? 'border-orange-500 bg-orange-500/15 text-orange-200' : borderClass}`}
+                        >
+                          {b.label}
+                        </button>
+                      ))}
+                      <button onClick={runBypassSimulation} className="w-full py-3 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-sm">
+                        Simulate Bypass Analysis
+                      </button>
+                    </div>
+
+                    <div className={`lg:col-span-7 p-6 rounded-2xl border ${cardClass} space-y-4`}>
+                      <div className="text-xs font-mono text-blue-300 bg-blue-950/40 p-3 rounded-xl border border-blue-500/30 text-center">
+                        Protected Original → Screenshot / Download / Edit / Re-record → Robust Fingerprint + AI Analysis → Similarity / Confidence Assessment → Possible Protected-Media Reproduction Detected
+                      </div>
+                      {bypassResult && (
+                        <div className="p-4 rounded-xl border border-orange-500/40 bg-slate-900/80 space-y-2 text-xs">
+                          <div className="font-bold text-orange-400 text-sm">{bypassResult.verdict}</div>
+                          <div><strong>Trigger:</strong> {bypassResult.event}</div>
+                          <div><strong>Fingerprint Telemetry:</strong> <span className="font-mono text-blue-300">{bypassResult.fpStatus}</span></div>
+                          <p className="text-slate-300 leading-relaxed">{bypassResult.detail}</p>
+                        </div>
+                      )}
+                      <div className="p-3.5 rounded-xl bg-slate-900/90 border border-slate-700 text-xs text-slate-300">
+                        <strong>Limitation Notice:</strong> Physical re-capture using another device cannot be completely prevented.
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {activePage === 'incidents' && (
+                <div className="space-y-6">
+                  <div className="flex flex-wrap items-center justify-between gap-4">
+                    <div>
+                      <h1 className="text-2xl font-extrabold">Incident Reporting & Forensic Response</h1>
+                      <p className={`text-sm ${subTextClass}`}>Minimal evidence bundles generated for high-risk policy incidents.</p>
+                    </div>
+                    <div className="flex gap-2 text-xs">
+                      {['ALL', 'CRITICAL', 'HIGH', 'MEDIUM'].map(sev => (
+                        <button key={sev} onClick={() => setIncFilter(sev)} className={`px-3 py-1.5 rounded-lg font-bold border ${incFilter === sev ? 'bg-orange-500 text-white border-orange-500' : borderClass}`}>
+                          {sev}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="space-y-4">
+                    {filteredIncidents.map(inc => (
+                      <div key={inc.id} className={`p-5 rounded-2xl border ${cardClass} space-y-3`}>
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex items-center gap-2.5">
+                            <span className="px-2.5 py-0.5 rounded font-mono text-[11px] font-bold bg-orange-500/20 text-orange-300">{inc.severity}</span>
+                            <span className="font-mono text-xs text-slate-400">{inc.id}</span>
+                            <h3 className="font-bold text-sm">{inc.title}</h3>
+                          </div>
+                          <div className="flex gap-2">
+                            <button onClick={() => setSelectedIncident(inc)} className="px-3 py-1.5 rounded-lg bg-blue-600/20 border border-blue-500/40 text-blue-300 text-xs font-semibold">
+                              Inspect Evidence
+                            </button>
+                            <button onClick={() => downloadIncidentJSON(inc)} className="px-3 py-1.5 rounded-lg bg-orange-500/20 border border-orange-500/40 text-orange-300 text-xs font-semibold flex items-center gap-1">
+                              <Icon name="download" className="w-3.5 h-3.5" /> JSON Report
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  {selectedIncident && (
+                    <div className={`p-6 rounded-2xl border-2 border-blue-500/50 ${cardClass} space-y-2 text-xs`}>
+                      <div className="flex justify-between">
+                        <h3 className="text-base font-extrabold text-blue-300">Evidence Packet — {selectedIncident.id}</h3>
+                        <button onClick={() => setSelectedIncident(null)}>Close ✕</button>
+                      </div>
+                      <div><strong>Media Fingerprint:</strong> <span className="font-mono">{selectedIncident.fingerprint}</span></div>
+                      <div><strong>Detection Result:</strong> {selectedIncident.result}</div>
+                      <div><strong>Confidence Score:</strong> {selectedIncident.confidence}</div>
+                      <div><strong>Manipulation Type:</strong> {selectedIncident.manipulationType}</div>
+                      <div><strong>Timestamp:</strong> {selectedIncident.timestamp}</div>
+                      <div><strong>Source / App:</strong> {selectedIncident.sourceApp}</div>
+                      <div><strong>Provenance:</strong> {selectedIncident.provenance}</div>
+                      <div><strong>Actions Taken:</strong> {selectedIncident.actionsTaken}</div>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {activePage === 'privacy' && (
+                <div className="space-y-6">
+                  <div>
+                    <h1 className="text-2xl font-extrabold">Privacy & Governance Principles</h1>
+                    <p className={`text-sm ${subTextClass}`}>Privacy-preserving protection without mass media surveillance.</p>
+                  </div>
+
+                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                    <div className={`lg:col-span-7 p-6 rounded-2xl border ${cardClass} space-y-3`}>
+                      {[
+                        '1. Do not collect everyone’s AI-generated media.',
+                        '2. Analyze locally where possible.',
+                        '3. Collect only necessary evidence for legitimate safety incidents.',
+                        '4. Securely store protection and provenance records.',
+                        '5. Give users appropriate control and review mechanisms.',
+                        '6. Provide an appeal / review process for false positives.',
+                        '7. Treat competing claims as provenance conflicts, not automatic legal ownership.'
+                      ].map((p, i) => (
+                        <div key={i} className={`p-3 rounded-xl border ${borderClass} text-xs font-medium`}>{p}</div>
+                      ))}
+                    </div>
+
+                    <div className={`lg:col-span-5 p-6 rounded-2xl border ${cardClass} space-y-4`}>
+                      <h2 className="text-base font-bold">Privacy Settings</h2>
+                      {[
+                        { key: 'localOnlyAnalysis', label: 'Local On-Device Analysis' },
+                        { key: 'minimalEvidenceOnly', label: 'Minimal Incident Evidence Only' },
+                        { key: 'autoEncryptVault', label: 'Encrypt Provenance Records' },
+                        { key: 'receiveZeroTrust', label: 'Receiving-Side Zero-Trust Check' }
+                      ].map(item => (
+                        <div key={item.key} className="flex items-center justify-between text-xs">
+                          <span>{item.label}</span>
+                          <button
+                            onClick={() => setGovSettings(prev => ({ ...prev, [item.key]: !prev[item.key] }))}
+                            className={`w-11 h-6 rounded-full transition p-1 ${govSettings[item.key] ? 'bg-blue-600' : 'bg-slate-700'}`}
+                          >
+                            <div className={`w-4 h-4 rounded-full bg-white transition-transform ${govSettings[item.key] ? 'translate-x-5' : ''}`}></div>
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {activePage === 'arch12' && (
+                <div className="space-y-6">
+                  <div>
+                    <h1 className="text-2xl font-extrabold">12-Stage System Architecture</h1>
+                    <p className={`text-sm ${subTextClass}`}>Click any stage to view its role in the OS Digital Media Safety Layer.</p>
+                  </div>
+
+                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+                    {ARCHITECTURE_STAGES.map(st => (
+                      <button
+                        key={st.id}
+                        onClick={() => setActiveStage(st)}
+                        className={`p-4 rounded-2xl border text-left transition ${
+                          activeStage.id === st.id ? 'border-orange-500 bg-blue-950/70' : `${cardClass} hover:border-blue-500/50`
+                        }`}
+                      >
+                        <div className="text-xs font-mono font-bold text-orange-400">STAGE {String(st.id).padStart(2, '0')}</div>
+                        <div className="font-bold text-sm mt-1">{st.title}</div>
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className={`p-6 rounded-2xl border-2 border-blue-500/40 ${cardClass} space-y-2`}>
+                    <div className="text-xs font-mono text-orange-400 uppercase">Stage {activeStage.id}</div>
+                    <h2 className="text-xl font-extrabold">{activeStage.title}: {activeStage.short}</h2>
+                    <p className="text-sm text-slate-300 leading-relaxed">{activeStage.desc}</p>
+                  </div>
+                </div>
+              )}
+            </div>
+          </main>
+        </div>
+      );
+    }
+
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<App />);
+  </script>
+</body>
+</html>
